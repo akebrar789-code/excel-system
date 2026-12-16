@@ -2,8 +2,8 @@ using System;
 
 class Program
 {
-    static string[,] cells = new string[15, 10];
-    static string[,] dataTypes = new string[15, 10];
+    static string[,] cells = new string[15, 10];//veriyi tutacak max hücre sayısı
+    static string[,] dataTypes = new string[15, 10];//hangi türde olduğu veriyi tutcak max 
     static int rowCount = 8;
     static int columnCount = 5;
 
