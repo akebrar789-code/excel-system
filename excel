@@ -1,0 +1,878 @@
+using System;
+
+class Program
+{
+    static string[,] cells = new string[15, 10];
+    static string[,] dataTypes = new string[15, 10];
+    static int rowCount = 8;
+    static int columnCount = 5;
+
+    static void Main(string[] args)
+    {
+        string command;
+
+        while (true)
+        {
+            Console.Write(">> ");
+            command = Console.ReadLine();
+
+            if (command == "Exit")
+                break;
+
+            ProcessCommand(command);
+        }
+
+        Console.WriteLine("Program ended.");
+    }
+
+    static void ProcessCommand(string command)
+    {
+        int openIndex = command.IndexOf('(');
+        int closeIndex = command.IndexOf(')');
+
+        if (openIndex == -1 || closeIndex == -1)
+        {
+            ShowCell(command);
+            return;
+        }
+
+        string operation = command.Substring(0, openIndex);
+        string parametersText = command.Substring(openIndex + 1, closeIndex - openIndex - 1);
+        string[] parameters = parametersText.Split(',');
+
+        for (int i = 0; i < parameters.Length; i++)
+            parameters[i] = RemoveSpaces(parameters[i]);
+
+        switch (operation)
+        {
+            case "AssignValue":
+                AssignValue(parameters);
+                break;
+            case "ClearCell":
+                ClearCell(parameters);
+                break;
+            case "ClearAll":
+                ClearAll();
+                break;
+            case "AddRow":
+                AddRow(parameters);
+                break;
+            case "AddColumn":
+                AddColumn(parameters);
+                break;
+            case "Copy":
+                CopyCell(parameters, false);
+                break;
+            case "X":
+                CopyCell(parameters, true);
+                break;
+            case "CopyColumn":
+                CopyColumn(parameters, false);
+                break;
+            case "XColumn":
+                CopyColumn(parameters, true);
+                break;
+            case "CopyRow":
+                CopyRow(parameters, false);
+                break;
+            case "XRow":
+                CopyRow(parameters, true);
+                break;
+            case "*":
+                MultiplyOrRepeat(parameters);
+                break;
+            case "+":
+                AddOrConcatenate(parameters);
+                break;
+            case "/":
+                DivideOrTakePart(parameters);
+                break;
+            case "-":
+                SubtractOrRemove(parameters);
+                break;
+            case "#":
+                Encrypt(parameters);
+                break;
+            default:
+                Console.WriteLine("Illegal operation!");
+                break;
+        }
+    }
+
+    static string RemoveSpaces(string value)
+    {
+        string result = "";
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (value[i] != ' ')
+                result = result + value[i];
+        }
+
+        return result;
+    }
+
+    static bool TryGetCell(string position, out int row, out int column)
+    {
+        row = -1;
+        column = -1;
+
+        if (position.Length < 2)
+            return false;
+
+        column = position[0] - 'A';
+
+        string rowText = position.Substring(1);
+        int number;
+
+        if (!int.TryParse(rowText, out number))
+            return false;
+
+        row = number - 1;
+
+        if (row < 0 || row >= rowCount || column < 0 || column >= columnCount)
+            return false;
+
+        return true;
+    }
+
+    static bool TryGetRow(string rowText, out int row)
+    {
+        row = -1;
+        int number;
+
+        if (!int.TryParse(rowText, out number))
+            return false;
+
+        row = number - 1;
+        return row >= 0 && row < rowCount;
+    }
+
+    static bool TryGetColumn(string columnText, out int column)
+    {
+        column = -1;
+
+        if (columnText.Length != 1)
+            return false;
+
+        column = columnText[0] - 'A';
+        return column >= 0 && column < columnCount;
+    }
+
+    static void AssignValue(string[] parameters)
+    {
+        if (parameters.Length != 3)
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        int row, column;
+
+        if (!TryGetCell(parameters[0], out row, out column))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return;
+        }
+
+        if (parameters[1] == "integer")
+        {
+            int number;
+            if (!int.TryParse(parameters[2], out number))
+            {
+                Console.WriteLine("Illegal value!");
+                return;
+            }
+
+            dataTypes[row, column] = "integer";
+        }
+        else if (parameters[1] == "string")
+        {
+            dataTypes[row, column] = "string";
+        }
+        else
+        {
+            Console.WriteLine("Illegal data type!");
+            return;
+        }
+
+        cells[row, column] = parameters[2];
+        FinishOperation();
+    }
+
+    static void ClearCell(string[] parameters)
+    {
+        if (parameters.Length != 1)
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        int row, column;
+
+        if (!TryGetCell(parameters[0], out row, out column))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return;
+        }
+
+        cells[row, column] = "";
+        dataTypes[row, column] = "";
+        FinishOperation();
+    }
+
+    static void ClearAll()
+    {
+        for (int row = 0; row < rowCount; row++)
+        {
+            for (int column = 0; column < columnCount; column++)
+            {
+                cells[row, column] = "";
+                dataTypes[row, column] = "";
+            }
+        }
+
+        FinishOperation();
+    }
+
+    static void AddRow(string[] parameters)
+    {
+        if (parameters.Length != 2)
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        if (rowCount == 15)
+        {
+            Console.WriteLine("Out of bounds exception!");
+            return;
+        }
+
+        int row;
+
+        if (!TryGetRow(parameters[0], out row))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return;
+        }
+
+        int insertAt;
+
+        if (parameters[1] == "up")
+            insertAt = row;
+        else if (parameters[1] == "down")
+            insertAt = row + 1;
+        else
+        {
+            Console.WriteLine("Illegal direction!");
+            return;
+        }
+
+        for (int i = rowCount; i > insertAt; i--)
+        {
+            for (int column = 0; column < columnCount; column++)
+            {
+                cells[i, column] = cells[i - 1, column];
+                dataTypes[i, column] = dataTypes[i - 1, column];
+            }
+        }
+
+        for (int column = 0; column < columnCount; column++)
+        {
+            cells[insertAt, column] = "";
+            dataTypes[insertAt, column] = "";
+        }
+
+        rowCount++;
+        FinishOperation();
+    }
+
+    static void AddColumn(string[] parameters)
+    {
+        if (parameters.Length != 2)
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        if (columnCount == 10)
+        {
+            Console.WriteLine("Out of bounds exception!");
+            return;
+        }
+
+        int column;
+
+        if (!TryGetColumn(parameters[0], out column))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return;
+        }
+
+        int insertAt;
+
+        if (parameters[1] == "left")
+            insertAt = column;
+        else if (parameters[1] == "right")
+            insertAt = column + 1;
+        else
+        {
+            Console.WriteLine("Illegal direction!");
+            return;
+        }
+
+        for (int row = 0; row < rowCount; row++)
+        {
+            for (int i = columnCount; i > insertAt; i--)
+            {
+                cells[row, i] = cells[row, i - 1];
+                dataTypes[row, i] = dataTypes[row, i - 1];
+            }
+
+            cells[row, insertAt] = "";
+            dataTypes[row, insertAt] = "";
+        }
+
+        columnCount++;
+        FinishOperation();
+    }
+
+    static void CopyCell(string[] parameters, bool cut)
+    {
+        if (parameters.Length != 2)
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        int sourceRow, sourceColumn, targetRow, targetColumn;
+
+        if (!TryGetCell(parameters[0], out sourceRow, out sourceColumn) ||
+            !TryGetCell(parameters[1], out targetRow, out targetColumn))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return;
+        }
+
+        cells[targetRow, targetColumn] = cells[sourceRow, sourceColumn];
+        dataTypes[targetRow, targetColumn] = dataTypes[sourceRow, sourceColumn];
+
+        if (cut)
+        {
+            cells[sourceRow, sourceColumn] = "";
+            dataTypes[sourceRow, sourceColumn] = "";
+        }
+
+        FinishOperation();
+    }
+
+    static void CopyColumn(string[] parameters, bool cut)
+    {
+        if (parameters.Length != 2)
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        int sourceColumn, targetColumn;
+
+        if (!TryGetColumn(parameters[0], out sourceColumn) ||
+            !TryGetColumn(parameters[1], out targetColumn))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return;
+        }
+
+        string[] savedCells = new string[15];
+        string[] savedTypes = new string[15];
+
+        for (int row = 0; row < rowCount; row++)
+        {
+            savedCells[row] = cells[row, sourceColumn];
+            savedTypes[row] = dataTypes[row, sourceColumn];
+        }
+
+        for (int row = 0; row < rowCount; row++)
+        {
+            cells[row, targetColumn] = savedCells[row];
+            dataTypes[row, targetColumn] = savedTypes[row];
+
+            if (cut)
+            {
+                cells[row, sourceColumn] = "";
+                dataTypes[row, sourceColumn] = "";
+            }
+        }
+
+        FinishOperation();
+    }
+
+    static void CopyRow(string[] parameters, bool cut)
+    {
+        if (parameters.Length != 2)
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        int sourceRow, targetRow;
+
+        if (!TryGetRow(parameters[0], out sourceRow) ||
+            !TryGetRow(parameters[1], out targetRow))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return;
+        }
+
+        string[] savedCells = new string[10];
+        string[] savedTypes = new string[10];
+
+        for (int column = 0; column < columnCount; column++)
+        {
+            savedCells[column] = cells[sourceRow, column];
+            savedTypes[column] = dataTypes[sourceRow, column];
+        }
+
+        for (int column = 0; column < columnCount; column++)
+        {
+            cells[targetRow, column] = savedCells[column];
+            dataTypes[targetRow, column] = savedTypes[column];
+
+            if (cut)
+            {
+                cells[sourceRow, column] = "";
+                dataTypes[sourceRow, column] = "";
+            }
+        }
+
+        FinishOperation();
+    }
+
+    static bool GetOperationCells(string[] parameters, out int row1, out int column1,
+                                  out int row2, out int column2,
+                                  out int outputRow, out int outputColumn)
+    {
+        row1 = column1 = row2 = column2 = outputRow = outputColumn = -1;
+
+        if (parameters.Length != 3)
+            return false;
+
+        if (!TryGetCell(parameters[0], out row1, out column1) ||
+            !TryGetCell(parameters[1], out row2, out column2) ||
+            !TryGetCell(parameters[2], out outputRow, out outputColumn))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return false;
+        }
+
+        if (dataTypes[row1, column1] == "" || dataTypes[row2, column2] == "")
+        {
+            Console.WriteLine("Illegal operation!");
+            return false;
+        }
+
+        return true;
+    }
+
+    static void MultiplyOrRepeat(string[] parameters)
+    {
+        int row1, column1, row2, column2, outputRow, outputColumn;
+
+        if (!GetOperationCells(parameters, out row1, out column1, out row2, out column2,
+                               out outputRow, out outputColumn))
+            return;
+
+        string type1 = dataTypes[row1, column1];
+        string type2 = dataTypes[row2, column2];
+        string result = "";
+
+        if (type1 == "integer" && type2 == "integer")
+        {
+            int number1 = Convert.ToInt32(cells[row1, column1]);
+            int number2 = Convert.ToInt32(cells[row2, column2]);
+            result = (number1 * number2).ToString();
+            dataTypes[outputRow, outputColumn] = "integer";
+        }
+        else if (type1 == "string" && type2 == "integer")
+        {
+            result = RepeatString(cells[row1, column1],
+                                  Convert.ToInt32(cells[row2, column2]));
+            dataTypes[outputRow, outputColumn] = "string";
+        }
+        else if (type1 == "integer" && type2 == "string")
+        {
+            result = RepeatString(cells[row2, column2],
+                                  Convert.ToInt32(cells[row1, column1]));
+            dataTypes[outputRow, outputColumn] = "string";
+        }
+        else
+        {
+            Console.WriteLine("Illegal operation!");
+            Console.WriteLine("String - String operation is not allowed!");
+            return;
+        }
+
+        cells[outputRow, outputColumn] = result;
+        FinishOperation();
+    }
+
+    static string RepeatString(string value, int count)
+    {
+        if (count < 0)
+        {
+            value = ReverseString(value);
+            count = -count;
+        }
+
+        string result = "";
+
+        for (int i = 0; i < count; i++)
+            result = result + value;
+
+        return result;
+    }
+
+    static string ReverseString(string value)
+    {
+        string result = "";
+
+        for (int i = value.Length - 1; i >= 0; i--)
+            result = result + value[i];
+
+        return result;
+    }
+
+    static void AddOrConcatenate(string[] parameters)
+    {
+        if (parameters.Length != 3 && parameters.Length != 4)
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        int row1, column1, row2, column2, row3, column3;
+
+        if (!TryGetCell(parameters[0], out row1, out column1) ||
+            !TryGetCell(parameters[1], out row2, out column2) ||
+            !TryGetCell(parameters[2], out row3, out column3))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return;
+        }
+
+        int outputRow, outputColumn;
+        string letterCase = "";
+
+        if (parameters.Length == 4)
+        {
+            if (!TryGetCell(parameters[3], out outputRow, out outputColumn))
+            {
+                Console.WriteLine("Illegal position assignment!");
+                return;
+            }
+
+            letterCase = "up";
+        }
+        else
+        {
+            Console.WriteLine("Concatenation operation will be applied!");
+            Console.Write("Please select letter case: ");
+            letterCase = Console.ReadLine();
+
+            int[] outputPosition = ReadOutputPosition();
+            outputRow = outputPosition[0];
+            outputColumn = outputPosition[1];
+        }
+
+        if (dataTypes[row1, column1] == "" ||
+            dataTypes[row2, column2] == "" ||
+            dataTypes[row3, column3] == "")
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        if (dataTypes[row1, column1] == "integer" &&
+            dataTypes[row2, column2] == "integer" &&
+            dataTypes[row3, column3] == "integer")
+        {
+            int result = Convert.ToInt32(cells[row1, column1]) +
+                         Convert.ToInt32(cells[row2, column2]) +
+                         Convert.ToInt32(cells[row3, column3]);
+
+            cells[outputRow, outputColumn] = result.ToString();
+            dataTypes[outputRow, outputColumn] = "integer";
+        }
+        else
+        {
+            string result = cells[row1, column1] +
+                            cells[row2, column2] +
+                            cells[row3, column3];
+
+            if (letterCase == "low")
+                result = result.ToLower();
+            else
+                result = result.ToUpper();
+
+            cells[outputRow, outputColumn] = result;
+            dataTypes[outputRow, outputColumn] = "string";
+        }
+
+        FinishOperation();
+    }
+
+    static int[] ReadOutputPosition()
+    {
+        int[] position = new int[2];
+        string outputText;
+
+        Console.Write("Output cell: ");
+        outputText = Console.ReadLine();
+
+        if (!TryGetCell(outputText, out position[0], out position[1]))
+        {
+            position[0] = 0;
+            position[1] = 0;
+        }
+
+        return position;
+    }
+
+    static void DivideOrTakePart(string[] parameters)
+    {
+        int row1, column1, row2, column2, outputRow, outputColumn;
+
+        if (!GetOperationCells(parameters, out row1, out column1, out row2, out column2,
+                               out outputRow, out outputColumn))
+            return;
+
+        string type1 = dataTypes[row1, column1];
+        string type2 = dataTypes[row2, column2];
+        string result;
+
+        if (type1 == "integer" && type2 == "integer")
+        {
+            int number1 = Convert.ToInt32(cells[row1, column1]);
+            int number2 = Convert.ToInt32(cells[row2, column2]);
+
+            if (number2 == 0)
+            {
+                Console.WriteLine("Illegal operation!");
+                return;
+            }
+
+            result = (number1 / number2).ToString();
+            dataTypes[outputRow, outputColumn] = "integer";
+        }
+        else if (type1 == "string" && type2 == "integer")
+        {
+            result = TakePart(cells[row1, column1],
+                              Convert.ToInt32(cells[row2, column2]));
+            dataTypes[outputRow, outputColumn] = "string";
+        }
+        else if (type1 == "integer" && type2 == "string")
+        {
+            result = TakePart(cells[row2, column2],
+                              Convert.ToInt32(cells[row1, column1]));
+            dataTypes[outputRow, outputColumn] = "string";
+        }
+        else
+        {
+            Console.WriteLine("Illegal operation!");
+            Console.WriteLine("String - String operation is not allowed!");
+            return;
+        }
+
+        cells[outputRow, outputColumn] = result;
+        FinishOperation();
+    }
+
+    static string TakePart(string value, int divisor)
+    {
+        if (divisor == 0)
+            return "";
+
+        int length = value.Length / Math.Abs(divisor);
+
+        if (length == 0)
+            return "";
+
+        if (divisor > 0)
+            return value.Substring(0, length);
+
+        return ReverseString(value).Substring(0, length);
+    }
+
+    static void SubtractOrRemove(string[] parameters)
+    {
+        int row1, column1, row2, column2, outputRow, outputColumn;
+
+        if (!GetOperationCells(parameters, out row1, out column1, out row2, out column2,
+                               out outputRow, out outputColumn))
+            return;
+
+        string type1 = dataTypes[row1, column1];
+        string type2 = dataTypes[row2, column2];
+        string result = "";
+
+        if (type1 == "integer" && type2 == "integer")
+        {
+            int number1 = Convert.ToInt32(cells[row1, column1]);
+            int number2 = Convert.ToInt32(cells[row2, column2]);
+            result = (number1 - number2).ToString();
+            dataTypes[outputRow, outputColumn] = "integer";
+        }
+        else if (type1 == "string" && type2 == "integer")
+        {
+            int code = Convert.ToInt32(cells[row2, column2]);
+
+            if (code < 33 || code > 126)
+            {
+                Console.WriteLine("Illegal operation!");
+                Console.WriteLine("The integer parameter should be in [33, 126]");
+                return;
+            }
+
+            result = RemoveCharacter(cells[row1, column1], (char)code);
+            dataTypes[outputRow, outputColumn] = "string";
+        }
+        else if (type1 == "integer" && type2 == "string")
+        {
+            int code = Convert.ToInt32(cells[row1, column1]);
+
+            if (code < 33 || code > 126)
+            {
+                Console.WriteLine("Illegal operation!");
+                Console.WriteLine("The integer parameter should be in [33, 126]");
+                return;
+            }
+
+            result = RemoveCharacter(cells[row2, column2], (char)code);
+            dataTypes[outputRow, outputColumn] = "string";
+        }
+        else
+        {
+            string first = cells[row1, column1];
+            string second = cells[row2, column2];
+
+            if (first.Length <= second.Length)
+                result = second.Replace(first, "");
+            else
+                result = first.Replace(second, "");
+
+            dataTypes[outputRow, outputColumn] = "string";
+        }
+
+        cells[outputRow, outputColumn] = result;
+        FinishOperation();
+    }
+
+    static string RemoveCharacter(string value, char character)
+    {
+        string result = "";
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (value[i] != character)
+                result = result + value[i];
+        }
+
+        return result;
+    }
+
+    static void Encrypt(string[] parameters)
+    {
+        int row1, column1, row2, column2, outputRow, outputColumn;
+
+        if (!GetOperationCells(parameters, out row1, out column1, out row2, out column2,
+                               out outputRow, out outputColumn))
+            return;
+
+        string text;
+        int shift;
+
+        if (dataTypes[row1, column1] == "string" &&
+            dataTypes[row2, column2] == "integer")
+        {
+            text = cells[row1, column1];
+            shift = Convert.ToInt32(cells[row2, column2]);
+        }
+        else if (dataTypes[row1, column1] == "integer" &&
+                 dataTypes[row2, column2] == "string")
+        {
+            text = cells[row2, column2];
+            shift = Convert.ToInt32(cells[row1, column1]);
+        }
+        else
+        {
+            Console.WriteLine("Illegal operation!");
+            return;
+        }
+
+        if (shift < -20 || shift > 30)
+        {
+            Console.WriteLine("Illegal operation!");
+            Console.WriteLine("The integer parameter should be in [-20, 30]");
+            return;
+        }
+
+        string result = "";
+
+        for (int i = 0; i < text.Length; i++)
+            result = result + (char)(text[i] + shift);
+
+        cells[outputRow, outputColumn] = result;
+        dataTypes[outputRow, outputColumn] = "string";
+        FinishOperation();
+    }
+
+    static void ShowCell(string position)
+    {
+        int row, column;
+
+        if (!TryGetCell(position, out row, out column))
+        {
+            Console.WriteLine("Illegal position assignment!");
+            return;
+        }
+
+        Console.WriteLine(cells[row, column]);
+    }
+
+    static void FinishOperation()
+    {
+        Console.WriteLine("Operation is done!");
+        DisplaySheet();
+    }
+
+    static void DisplaySheet()
+    {
+        Console.Write("   ");
+
+        for (int column = 0; column < columnCount; column++)
+            Console.Write((char)('A' + column) + "       ");
+
+        Console.WriteLine();
+
+        for (int row = 0; row < rowCount; row++)
+        {
+            Console.Write((row + 1) + "| ");
+
+            for (int column = 0; column < columnCount; column++)
+            {
+                string value = cells[row, column];
+
+                if (value == null)
+                    value = "";
+
+                if (value.Length > 5)
+                    value = value.Substring(0, 5) + "_";
+
+                Console.Write(value + "\t");
+            }
+
+            Console.WriteLine();
+        }
+    }
+}
